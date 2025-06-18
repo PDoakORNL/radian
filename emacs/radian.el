@@ -1,3 +1,5 @@
+;; -*- lexical-binding: t -*-
+
 ;; To see the outline of this file, run M-x outline-minor-mode and
 ;; then press C-c @ C-t. To also show the top-level functions and
 ;; variable declarations in each section, run M-x occur with the
@@ -4129,7 +4131,7 @@ SYMBOL is as in `xref-find-definitions'."
   ;; `make-local' warning gets triggered every time you call
   ;; `define-minor-mode' inside of `use-package', and the `noruntime'
   ;; warning gets triggered basically all the time for everything.
-  (setq byte-compile-warnings '(not make-local noruntime))
+  (setq byte-compile-warnings '(not make-local noruntime obsolete))
 
   (defvar radian-byte-compile--process nil
     "Last `radian-byte-compile' process object.")
@@ -4190,8 +4192,7 @@ messages."
                                      (format ": %s" (match-string 0))
                                    " (no output)"))))))))))))))
 
-  :blackout (emacs-lisp-compilation-mode . "Byte-Compile")
-  )
+  :blackout (emacs-lisp-compilation-mode . "Byte-Compile"))
 
 ;;;;; Emacs Lisp linting
 
@@ -5570,7 +5571,7 @@ spaces."
 
 
 ;; Local Variables:
-;; byte-compile-warnings: (not make-local noruntime unresolved)
+;; byte-compile-warnings: (not make-local noruntime unresolved obsolete)
 ;; checkdoc-symbol-words: ("top-level")
 ;; indent-tabs-mode: nil
 ;; no-native-compile: t
