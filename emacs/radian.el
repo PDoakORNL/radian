@@ -1,5 +1,3 @@
-;; -*- lexical-binding: t -*-
-
 ;; To see the outline of this file, run M-x outline-minor-mode and
 ;; then press C-c @ C-t. To also show the top-level functions and
 ;; variable declarations in each section, run M-x occur with the
@@ -1076,7 +1074,7 @@ ourselves."
 Normally, \\[keyboard-quit] will just act in the current buffer.
 This advice modifies the behavior so that it will instead exit an
 active minibuffer, even if the minibuffer is not selected."
-  (if-let ((minibuffer (active-minibuffer-window)))
+  (if-let* ((minibuffer (active-minibuffer-window)))
       (progn
         (switch-to-buffer (window-buffer minibuffer))
         (cond
@@ -1677,14 +1675,14 @@ Interactively, reverse the characters in the current region."
       (apply func args)
       (cl-return))
     ;; Inspired by <https://emacs.stackexchange.com/a/14716/12534>.
-    (when-let ((faces (save-excursion
-                        ;; In `web-mode', the end of the line isn't
-                        ;; fontified, so we have to step backwards
-                        ;; by one character before checking the
-                        ;; properties.
-                        (ignore-errors
-                          (backward-char))
-                        (get-text-property (point) 'face))))
+    (when-let* ((faces (save-excursion
+                         ;; In `web-mode', the end of the line isn't
+                         ;; fontified, so we have to step backwards
+                         ;; by one character before checking the
+                         ;; properties.
+                         (ignore-errors
+                           (backward-char))
+                         (get-text-property (point) 'face))))
       (unless (listp faces)
         (setq faces (list faces)))
       (when (cl-some
@@ -2376,6 +2374,7 @@ currently active.")
 ;; information for completions, definition location, documentation,
 ;; and so on.
 (radian-use-package lsp-mode
+  :straight (:fork "PDoakORNL" :branch "master")
   :init
 
   (defcustom radian-lsp-disable nil
@@ -2451,11 +2450,11 @@ functions."
     "Find LSP executables inside node_modules/.bin if present."
     (cl-block nil
       (prog1 command
-        (when-let ((project-dir
-                    (locate-dominating-file default-directory "node_modules"))
-                   (binary
-                    (radian--path-join
-                     project-dir "node_modules" ".bin" (car command))))
+        (when-let* ((project-dir
+                     (locate-dominating-file default-directory "node_modules"))
+                    (binary
+                     (radian--path-join
+                      project-dir "node_modules" ".bin" (car command))))
           (when (file-executable-p binary)
             (cl-return (cons binary (cdr command))))))))
 
@@ -3130,56 +3129,56 @@ thing as far as I can tell)."
 
 ;; Package `haskell-mode' provides a major mode and REPL integration
 ;; for Haskell.
-(radian-use-package haskell-mode
-  :config
+;; (radian-use-package haskell-mode
+;;   :config
 
-  ;; Enable REPL integration.
-  (add-hook 'haskell-mode-hook #'interactive-haskell-mode)
+;;   ;; Enable REPL integration.
+;;   (add-hook 'haskell-mode-hook #'interactive-haskell-mode)
 
-  (radian-defadvice radian--advice-haskell-fix-back-to-indentation
-      (back-to-indentation)
-    :around #'back-to-indentation
-    "Fix `back-to-indentation' in `literate-haskell-mode'.
-Otherwise, it just moves point to column 0, which is wrong.
+;;   (radian-defadvice radian--advice-haskell-fix-back-to-indentation
+;;       (back-to-indentation)
+;;     :around #'back-to-indentation
+;;     "Fix `back-to-indentation' in `literate-haskell-mode'.
+;; Otherwise, it just moves point to column 0, which is wrong.
 
-This works around an upstream bug; see
-<https://github.com/haskell/haskell-mode/issues/1594>."
-    (if (derived-mode-p 'literate-haskell-mode)
-        (progn
-          (beginning-of-line 1)
-          (when-let ((c (char-after)))
-            (when (= c ? )
-              (forward-char)))
-          (skip-syntax-forward " " (line-end-position))
-          (backward-prefix-chars))
-      (funcall back-to-indentation))))
+;; This works around an upstream bug; see
+;; <https://github.com/haskell/haskell-mode/issues/1594>."
+;;     (if (derived-mode-p 'literate-haskell-mode)
+;;         (progn
+;;           (beginning-of-line 1)
+;;           (when-let ((c (char-after)))
+;;             (when (= c ? )
+;;               (forward-char)))
+;;           (skip-syntax-forward " " (line-end-position))
+;;           (backward-prefix-chars))
+;;       (funcall back-to-indentation))))
 
-;; Feature `haskell' from package `haskell-mode' is a meta-feature
-;; which includes many other features from the package, and also for
-;; some reason is where `interactive-haskell-mode' is defined.
-(use-feature haskell
-  :config
+;; ;; Feature `haskell' from package `haskell-mode' is a meta-feature
+;; ;; which includes many other features from the package, and also for
+;; ;; some reason is where `interactive-haskell-mode' is defined.
+;; (use-feature haskell
+;;   :config
 
-  ;; Prevent this binding from overriding the alternative binding from
-  ;; LSP that we actually want to use.
-  (unbind-key "M-." interactive-haskell-mode-map)
+;;   ;; Prevent this binding from overriding the alternative binding from
+;;   ;; LSP that we actually want to use.
+;;   (unbind-key "M-." interactive-haskell-mode-map)
 
-  :blackout interactive-haskell-mode)
+;;   :blackout interactive-haskell-mode)
 
-;; Feature `haskell-customize' from package `haskell-mode' defines the
-;; user options for the package.
-(use-feature haskell-customize
-  :config
+;; ;; Feature `haskell-customize' from package `haskell-mode' defines the
+;; ;; user options for the package.
+;; (use-feature haskell-customize
+;;   :config
 
-  ;; Disable in-buffer underlining of errors and warnings, since we
-  ;; already have them from `lsp-ui'.
-  (setq haskell-process-show-overlays nil))
+;;   ;; Disable in-buffer underlining of errors and warnings, since we
+;;   ;; already have them from `lsp-ui'.
+;;   (setq haskell-process-show-overlays nil))
 
-;; Package `lsp-haskell' configures the HIE Haskell language server
-;; for use with `lsp-mode'.
-(radian-use-package lsp-haskell
-  :demand t
-  :after (:all lsp-mode haskell-mode))
+;; ;; Package `lsp-haskell' configures the HIE Haskell language server
+;; ;; for use with `lsp-mode'.
+;; (radian-use-package lsp-haskell
+;;   :demand t
+;;   :after (:all lsp-mode haskell-mode))
 
 ;;;; Lua
 ;; <http://www.lua.org/>
@@ -4185,13 +4184,14 @@ messages."
                           (forward-line))
                         (when (looking-at
                                "radian\\.el:[0-9]+:[0-9]+:Warning: ")
-                          (goto-char (match-end 0)))
+                          (goto-char (match-begin 0)))
                         (message "Failed to byte-compile%s"
                                  (if (looking-at ".+")
                                      (format ": %s" (match-string 0))
                                    " (no output)"))))))))))))))
 
-  :blackout (emacs-lisp-compilation-mode . "Byte-Compile"))
+  :blackout (emacs-lisp-compilation-mode . "Byte-Compile")
+  )
 
 ;;;;; Emacs Lisp linting
 
@@ -5014,7 +5014,7 @@ Instead, display simply a flat colored region in the fringe."
     :filter-return #'compilation-start
     "Pop to compilation buffer on \\[compile]."
     (prog1 buf
-      (when-let ((win (get-buffer-window buf)))
+      (when-let* ((win (get-buffer-window buf)))
         (select-window win)))))
 
 ;; Package `rg' just provides an interactive command `rg' to run the
@@ -5102,18 +5102,18 @@ Also run `radian-atomic-chrome-setup-hook'."
   (radian-defhook radian--atomic-chrome-switch-back ()
     atomic-chrome-edit-done-hook
     "Switch back to the browser after finishing with `atomic-chrome'."
-    (when-let ((conn (websocket-server-conn
-                      (atomic-chrome-get-websocket (current-buffer))))
-               (browser
-                (cond
-                 ((eq conn atomic-chrome-server-ghost-text)
-                  "Firefox")
-                 ((eq conn atomic-chrome-server-atomic-chrome)
-                  "Chromium")))
-               (opener
-                (if (radian-operating-system-p macOS)
-                    "open"
-                  "wmctrl")))
+    (when-let* ((conn (websocket-server-conn
+                       (atomic-chrome-get-websocket (current-buffer))))
+                (browser
+                 (cond
+                  ((eq conn atomic-chrome-server-ghost-text)
+                   "Firefox")
+                  ((eq conn atomic-chrome-server-atomic-chrome)
+                   "Chromium")))
+                (opener
+                 (if (radian-operating-system-p macOS)
+                     "open"
+                   "wmctrl")))
       (when (executable-find opener)
         (let ((alt-browser
                (when (eq conn atomic-chrome-server-atomic-chrome)
@@ -5490,7 +5490,8 @@ spaces."
 ;; Package `zerodark-theme' provides a good-looking color theme that
 ;; works in both windowed and tty Emacs.
 (radian-use-package zerodark-theme
-  :straight (:host github :repo "NicolasPetton/zerodark-theme")
+  :straight (:host github :repo "NicolasPetton/zerodark-theme"
+                   :fork (:host github :repo "PDoakORNL" :branch "diff-readability"))
   :no-require t)
 
 ;;; Closing
@@ -5514,7 +5515,7 @@ spaces."
 (when (radian-enabled-p 'bytecomp)
   (run-with-idle-timer
    1 nil
-   #'radian-byte-compile))
+   #'radian-byte-compile t))
 
 ;; Enable color theme as late as is humanly possible. This reduces
 ;; frame flashing and other artifacts during startup.
@@ -5563,6 +5564,10 @@ spaces."
                   git-gutter:separator))
     (when (facep face)
       (set-face-background face (face-foreground face)))))
+
+(radian-use-package vterm
+  :ensure t)
+
 
 ;; Local Variables:
 ;; byte-compile-warnings: (not make-local noruntime unresolved)
