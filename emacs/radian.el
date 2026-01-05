@@ -289,7 +289,7 @@ element of REGEXPS, nothing happens. The REGEXPS need not match
 the entire message; include ^ and $ if necessary. REGEXPS may
 also be a single string."
   (declare (indent 1))
-  (let ((regexps-sym (cl-gensym "regexps")))
+  (let ((regexps-sym (gensym "regexps")))
     `(let ((,regexps-sym ,regexps))
        (when (stringp ,regexps-sym)
          (setq ,regexps-sym (list ,regexps-sym)))
@@ -2837,6 +2837,16 @@ was printed, and only have ElDoc display if one wasn't."
 
 ;;;; Syntax checking and code linting
 
+;; Package `flymake' provides a framework that is like `flycheck' but
+;; different. We don't use it.
+(use-feature flymake
+  :config
+
+  (radian-defadvice radian--flymake-inhibit (func &optional _)
+    :around #'flymake-mode
+    "Prevent Flymake mode from being activated."
+    (funcall func 0)))
+
 ;; Package `flycheck' provides a framework for in-buffer error and
 ;; warning highlighting. We kind of don't use it because we use
 ;; `lsp-ui' instead, but internally `lsp-ui' actually hacks Flycheck
@@ -3143,17 +3153,17 @@ thing as far as I can tell)."
 ;;     "Fix `back-to-indentation' in `literate-haskell-mode'.
 ;; Otherwise, it just moves point to column 0, which is wrong.
 
-;; This works around an upstream bug; see
-;; <https://github.com/haskell/haskell-mode/issues/1594>."
-;;     (if (derived-mode-p 'literate-haskell-mode)
-;;         (progn
-;;           (beginning-of-line 1)
-;;           (when-let ((c (char-after)))
-;;             (when (= c ? )
-;;               (forward-char)))
-;;           (skip-syntax-forward " " (line-end-position))
-;;           (backward-prefix-chars))
-;;       (funcall back-to-indentation))))
+This works around an upstream bug; see
+<https://github.com/haskell/haskell-mode/issues/1594>."
+    (if (derived-mode-p 'literate-haskell-mode)
+        (progn
+          (beginning-of-line 1)
+          (when-let* ((c (char-after)))
+            (when (= c ? )
+              (forward-char)))
+          (skip-syntax-forward " " (line-end-position))
+          (backward-prefix-chars))
+      (funcall back-to-indentation))))
 
 ;; ;; Feature `haskell' from package `haskell-mode' is a meta-feature
 ;; ;; which includes many other features from the package, and also for
@@ -3510,36 +3520,36 @@ Return either a string or nil."
 
       ;; Use TeXShop for previewing LaTeX, rather than Preview. This
       ;; means we have to define the command to run TeXShop as a "viewer
-      ;; program", and then tell AUCTeX to use the TeXShop viewer when
-      ;; opening PDFs.
-      (add-to-list 'TeX-view-program-list
-                   '("TeXShop" "/usr/bin/open -a TeXShop.app %s.pdf"))
-      (setf (map-elt TeX-view-program-selection 'output-pdf) '("TeXShop"))))
+;; program", and then tell AUCTeX to use the TeXShop viewer when
+;; opening PDFs.
+(add-to-list 'TeX-view-program-list
+             '("TeXShop" "/usr/bin/open -a TeXShop.app %s.pdf"))
+(setf (map-elt TeX-view-program-selection 'output-pdf) '("TeXShop"))))
 
-  (radian-defadvice radian--advice-inhibit-tex-style-loading-message
-      (TeX-load-style-file file)
-    :around #'TeX-load-style-file
-    "Inhibit the \"Loading **/auto/*.el (source)...\" messages."
-    (radian-flet ((defun load (file &optional
-                                    noerror _nomessage
-                                    nosuffix must-suffix)
-                    (funcall
-                     load file noerror 'nomessage nosuffix must-suffix)))
-      (funcall TeX-load-style-file file)))
+(radian-defadvice radian--advice-inhibit-tex-style-loading-message
+    (TeX-load-style-file file)
+  :around #'TeX-load-style-file
+  "Inhibit the \"Loading **/auto/*.el (source)...\" messages."
+  (radian-flet ((defun load (file &optional
+                                  noerror _nomessage
+                                  nosuffix must-suffix)
+                  (funcall
+                   load file noerror 'nomessage nosuffix must-suffix)))
+    (funcall TeX-load-style-file file)))
 
-  (radian-defadvice radian--advice-inhibit-tex-removing-duplicates-message
-      (TeX-auto-list-information name)
-    :around #'TeX-auto-list-information
-    "Inhibit the \"Removing duplicates...\" messages."
-    (let ((inhibit-message t))
-      (funcall TeX-auto-list-information name)))
+(radian-defadvice radian--advice-inhibit-tex-removing-duplicates-message
+    (TeX-auto-list-information name)
+  :around #'TeX-auto-list-information
+  "Inhibit the \"Removing duplicates...\" messages."
+  (let ((inhibit-message t))
+    (funcall TeX-auto-list-information name)))
 
-  (radian-defadvice radian--advice-tex-simplify-mode-name (&rest _)
-    :after #'TeX-set-mode-name
-    "Remove frills from the `mode-name' in TeX modes.
+(radian-defadvice radian--advice-tex-simplify-mode-name (&rest _)
+  :after #'TeX-set-mode-name
+  "Remove frills from the `mode-name' in TeX modes.
 In practice, this means removing the stuff that comes after the
 slash, e.g. \"LaTeX/P\" becomes just \"LaTeX\"."
-    (setq mode-name TeX-base-mode-name)))
+  (setq mode-name TeX-base-mode-name)))
 
 ;; Feature `tex' from package `auctex' provides support for
 ;; running TeX commands and displaying their output.
@@ -3812,7 +3822,16 @@ This function calls `json-mode--update-auto-mode' to change the
 
 ;; Package `pkgbuild-mode' provides a major mode for PKGBUILD files
 ;; used by Arch Linux and derivatives.
-(radian-use-package pkgbuild-mode)
+(radian-use-package pkgbuild-mode
+  :config
+
+  (radian-defhook radian--pkgbuild-disable-hooks ()
+    pkgbuild-mode-hook
+    "Remove slow hooks installed by `pkgbuild-mode'.
+Correct other problems."
+    (remove-hook 'write-file-functions
+                 'pkgbuild-update-sums-line-hook t)
+    (setq-local sh-basic-offset 4)))
 
 ;; Package `ssh-config-mode' provides major modes for files in ~/.ssh.
 (radian-use-package ssh-config-mode
@@ -4157,7 +4176,10 @@ messages."
       (when (process-live-p radian-byte-compile--process)
         (kill-process radian-byte-compile--process))
       (ignore-errors
-        (kill-buffer " *radian-byte-compile*"))
+        (with-current-buffer (get-buffer " *radian-byte-compile*")
+          (kill-all-local-variables)
+          (delete-all-overlays)
+          (erase-buffer)))
       (let ((default-directory radian-directory))
         (radian-env-setup)
         (setq
@@ -4766,9 +4788,29 @@ disable itself. Sad."
   ;; https://chris.beams.io/posts/git-commit/.
   (setq git-commit-summary-max-length 50))
 
-;; Package `emacsql-sqlite' is a dependency of Forge which is used to
-;; interact with the SQLite database that Forge uses to keep track of
-;; information about pull requests.
+;; Feature `emacsql-sqlite-common' from package `emacsql' is a
+;; dependency of Forge that provides logic for choosing amongst the
+;; different Emacs backends.
+(use-feature emacsql-sqlite-common
+  :config
+
+  (radian-defadvice radian--advice-emacsql-no-error-swallow ()
+    :before #'emacsql-sqlite-default-connection
+    "Make sure compilation errors are actually reported."
+    (when (not (sqlite-available-p))
+      ;; Prevent the compilation output from being eaten entirely into
+      ;; a truncated error message, by at least installing it into the
+      ;; *Warnings* buffer as well.
+      (cl-letf* ((error (symbol-function #'error))
+                 ((symbol-function #'error)
+                  (lambda (msg &rest args)
+                    (apply #'warn msg args)
+                    (apply error msg args))))
+        (require 'sqlite3)))))
+
+;; Feature `emacsql-sqlite' from package `emacsql' is a dependency of
+;; Forge providing the legacy backend that is used when C module
+;; support is not available.
 (use-feature emacsql-sqlite
   :init
 
@@ -4798,33 +4840,8 @@ anything significant at package load time) since it breaks CI."
 ;; integration that Forge can use. If you want to use it, install
 ;; libsqlite3 from the system package manager.
 (radian-use-package sqlite3
-  :no-require t)
-
-;; Feature `forge-core' from package `forge' implements the core
-;; functionality.
-(use-feature forge-core
-  :config
-
-  (radian-defadvice radian--forge-get-repository-lazily (&rest _)
-    :before-while #'forge-get-repository
-    "Make `forge-get-repository' return nil if the binary isn't built yet.
-This prevents having EmacSQL try to build its binary (which may
-be annoying, inconvenient, or impossible depending on the
-situation) just because you tried to do literally anything with
-Magit."
-    (and (featurep 'emacsql-sqlite)
-         (file-executable-p emacsql-sqlite-executable)))
-
-  (radian-defadvice radian--forge-build-binary-lazily (&rest _)
-    :before #'forge-dispatch
-    "Make `forge-dispatch' build the binary if necessary.
-Normally, the binary gets built as soon as Forge is loaded, which
-is terrible UX. We disable that above, so we now have to manually
-make sure it does get built when we actually issue a Forge
-command."
-    (require 'emacsql-sqlite)
-    (unless (file-executable-p emacsql-sqlite-executable)
-      (emacsql-sqlite-compile 2))))
+  :no-require t
+  :config)
 
 ;; Package `git-gutter' adds a column to the left-hand side of each
 ;; window, showing which lines have been added, removed, or modified
@@ -5403,7 +5420,8 @@ turn it off again after creating the first frame."
 
   ;; Set the default font size.
   (when radian-font-size
-    (set-face-attribute 'default nil :height radian-font-size))
+    (custom-theme-set-faces
+     'user '(default ((t (:height radian-font-size))) t)))
 
   ;; Set the default font. No, I have no idea why we have to do it
   ;; this way. Using `set-face-attribute' does not have an effect,
@@ -5413,7 +5431,8 @@ turn it off again after creating the first frame."
 
   ;; Use the same font for fixed-pitch text as the rest of Emacs (you
   ;; *are* using a monospace font, right?).
-  (set-face-attribute 'fixed-pitch nil :family 'unspecified)
+  (custom-theme-set-faces
+   'user '(fixed-pitch ((t (:family unspecified))) t))
 
   ;; On macOS, set the title bar to match the frame background.
   (radian-with-operating-system macOS
@@ -5551,7 +5570,7 @@ spaces."
     (dolist (face '(outline-1
                     outline-2
                     outline-3))
-      (set-face-attribute face nil :height 1.0))))
+      (custom-theme-set-faces 'user `(,face ((t (:height 1.0))) t)))))
 
 ;; Make adjustments to color theme that was selected by Radian or
 ;; user. See <https://github.com/radian-software/radian/issues/456>.

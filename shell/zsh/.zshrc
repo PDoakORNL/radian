@@ -36,7 +36,8 @@ if typeset -f znap >/dev/null; then
     znap source zsh-users/zsh-autosuggestions
 
     # Configure tab-completions for many external commands.
-    znap source zsh-users/zsh-completions
+    znap clone zsh-users/zsh-completions
+    fpath+=(~[zsh-users/zsh-completions]/src)
 
     if typeset -f radian_znap_hook > /dev/null; then
         radian_znap_hook
@@ -478,8 +479,8 @@ if (( $+commands[emacs] )); then
     alias eq='emacs -nw -Q'
     alias ew='emacs'
     alias eqw='emacs -Q'
-    alias ue='USER_EMACS_DIRECTORY=$PWD e'
-    alias uew='USER_EMACS_DIRECTORY=$PWD ew'
+    alias ue='e --init-directory=$PWD'
+    alias uew='ew --init-directory=$PWD'
 fi
 
 if (( $+commands[emacsclient] )); then
@@ -652,6 +653,7 @@ if (( $+commands[git] )); then
     alias gbusu='git branch --unset-upstream'
     alias gbd='git branch --delete'
     alias gbdd='git branch --delete --force'
+    alias gbm='git branch --move'
 
     alias gco='git checkout'
     alias gcot='git checkout --track'
@@ -721,7 +723,7 @@ fi
 if (( $+commands[tmux] )); then
     alias ta='tmux attach'
     function ts {
-        tmux new-session -s ${1:-tmux}
+        tmux attach -t ${1:-tmux} 2>/dev/null || tmux new-session -s ${1:-tmux}
     }
 fi
 
