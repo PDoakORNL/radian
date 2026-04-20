@@ -3153,17 +3153,17 @@ thing as far as I can tell)."
 ;;     "Fix `back-to-indentation' in `literate-haskell-mode'.
 ;; Otherwise, it just moves point to column 0, which is wrong.
 
-This works around an upstream bug; see
-<https://github.com/haskell/haskell-mode/issues/1594>."
-    (if (derived-mode-p 'literate-haskell-mode)
-        (progn
-          (beginning-of-line 1)
-          (when-let* ((c (char-after)))
-            (when (= c ? )
-              (forward-char)))
-          (skip-syntax-forward " " (line-end-position))
-          (backward-prefix-chars))
-      (funcall back-to-indentation))))
+;; This works around an upstream bug; see
+;; <https://github.com/haskell/haskell-mode/issues/1594>."
+;;     (if (derived-mode-p 'literate-haskell-mode)
+;;         (progn
+;;           (beginning-of-line 1)
+;;           (when-let* ((c (char-after)))
+;;             (when (= c ? )
+;;               (forward-char)))
+;;           (skip-syntax-forward " " (line-end-position))
+;;           (backward-prefix-chars))
+;;       (funcall back-to-indentation))))
 
 ;; ;; Feature `haskell' from package `haskell-mode' is a meta-feature
 ;; ;; which includes many other features from the package, and also for
@@ -3520,36 +3520,36 @@ Return either a string or nil."
 
       ;; Use TeXShop for previewing LaTeX, rather than Preview. This
       ;; means we have to define the command to run TeXShop as a "viewer
-;; program", and then tell AUCTeX to use the TeXShop viewer when
-;; opening PDFs.
-(add-to-list 'TeX-view-program-list
-             '("TeXShop" "/usr/bin/open -a TeXShop.app %s.pdf"))
-(setf (map-elt TeX-view-program-selection 'output-pdf) '("TeXShop"))))
+      ;; program", and then tell AUCTeX to use the TeXShop viewer when
+      ;; opening PDFs.
+      (add-to-list 'TeX-view-program-list
+                   '("TeXShop" "/usr/bin/open -a TeXShop.app %s.pdf"))
+      (setf (map-elt TeX-view-program-selection 'output-pdf) '("TeXShop"))))
 
-(radian-defadvice radian--advice-inhibit-tex-style-loading-message
-    (TeX-load-style-file file)
-  :around #'TeX-load-style-file
-  "Inhibit the \"Loading **/auto/*.el (source)...\" messages."
-  (radian-flet ((defun load (file &optional
-                                  noerror _nomessage
-                                  nosuffix must-suffix)
-                  (funcall
-                   load file noerror 'nomessage nosuffix must-suffix)))
-    (funcall TeX-load-style-file file)))
+  (radian-defadvice radian--advice-inhibit-tex-style-loading-message
+      (TeX-load-style-file file)
+    :around #'TeX-load-style-file
+    "Inhibit the \"Loading **/auto/*.el (source)...\" messages."
+    (radian-flet ((defun load (file &optional
+                                    noerror _nomessage
+                                    nosuffix must-suffix)
+                    (funcall
+                     load file noerror 'nomessage nosuffix must-suffix)))
+      (funcall TeX-load-style-file file)))
 
-(radian-defadvice radian--advice-inhibit-tex-removing-duplicates-message
-    (TeX-auto-list-information name)
-  :around #'TeX-auto-list-information
-  "Inhibit the \"Removing duplicates...\" messages."
-  (let ((inhibit-message t))
-    (funcall TeX-auto-list-information name)))
+  (radian-defadvice radian--advice-inhibit-tex-removing-duplicates-message
+      (TeX-auto-list-information name)
+    :around #'TeX-auto-list-information
+    "Inhibit the \"Removing duplicates...\" messages."
+    (let ((inhibit-message t))
+      (funcall TeX-auto-list-information name)))
 
-(radian-defadvice radian--advice-tex-simplify-mode-name (&rest _)
-  :after #'TeX-set-mode-name
-  "Remove frills from the `mode-name' in TeX modes.
+  (radian-defadvice radian--advice-tex-simplify-mode-name (&rest _)
+    :after #'TeX-set-mode-name
+    "Remove frills from the `mode-name' in TeX modes.
 In practice, this means removing the stuff that comes after the
 slash, e.g. \"LaTeX/P\" becomes just \"LaTeX\"."
-  (setq mode-name TeX-base-mode-name)))
+    (setq mode-name TeX-base-mode-name)))
 
 ;; Feature `tex' from package `auctex' provides support for
 ;; running TeX commands and displaying their output.
