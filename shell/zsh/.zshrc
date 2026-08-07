@@ -35,8 +35,13 @@ if typeset -f znap >/dev/null; then
     # in dimmed color after the cursor, and allow completing it.
     znap source zsh-users/zsh-autosuggestions
 
-    # Configure tab-completions for many external commands.
-    znap install zsh-users/zsh-completions
+    # Configure tab-completions for many external commands. Older znap versions
+    # provided `install`; current zsh-snap uses `clone` instead.
+    if znap help 2>/dev/null | command grep -q '^[[:space:]]*install[[:space:]]'; then
+        znap install zsh-users/zsh-completions
+    else
+        znap clone zsh-users/zsh-completions
+    fi
 
     if typeset -f radian_znap_hook > /dev/null; then
         radian_znap_hook
