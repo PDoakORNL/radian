@@ -1210,30 +1210,16 @@ active minibuffer, even if the minibuffer is not selected."
 (radian-use-package projectile
   :defer 1
   :bind-keymap* (("C-c p" . projectile-command-map))
-  :init
-
-  ;; This macro does not define a proper indentation spec. In older
-  ;; versions of Emacs all macros starting with "def" were
-  ;; automatically indented like defuns, however that appears to no
-  ;; longer be the case, exposing the issue.
-  (put #'def-projectile-commander-method 'lisp-indent-function 'defun)
-
   :config
 
   ;; Use Vertico (via `completing-read') for Projectile instead of
   ;; IDO.
   (setq projectile-completion-system 'default)
 
-  ;; When switching projects, give the option to choose what to do.
-  ;; This is a way better interface than having to remember ahead of
-  ;; time to use a prefix argument on `projectile-switch-project'
-  ;; (because, and please be honest here, when was the last time you
-  ;; actually remembered to do that?).
-  (setq projectile-switch-project-action 'projectile-commander)
-
-  (def-projectile-commander-method ?\C-m
-    "Find file in project."
-    (call-interactively #'find-file))
+  ;; Projectile 3.3 removed the old commander interface
+  ;; (`projectile-commander' and `def-projectile-commander-method'), so
+  ;; switch projects by jumping straight to file selection instead.
+  (setq projectile-switch-project-action #'projectile-find-file)
 
   ;; Enable the mode again now that we have all the supporting hooks
   ;; and stuff defined.
@@ -4797,7 +4783,20 @@ anything significant at package load time) since it breaks CI."
 ;; integration that Forge can use. If you want to use it, install
 ;; libsqlite3 from the system package manager.
 (radian-use-package sqlite3
-  :no-require t)
+  :no-require t
+  :init
+
+  ;; The sqlite3 package builds a dynamic module on first load. Its
+  ;; default Makefile only searches the current directory and default
+  ;; compiler paths, which misses sqlite from Spack environments. If
+  ;; pkg-config can see sqlite3, use it to supply the correct include
+  ;; and library flags.
+  (when (and (not (getenv "SQLITE3_API_BUILD_COMMAND"))
+             (executable-find "pkg-config")
+             (zerop (call-process "pkg-config" nil nil nil
+                                  "--exists" "sqlite3")))
+    (setenv "SQLITE3_API_BUILD_COMMAND"
+            "make all INC=\"$(pkg-config --cflags sqlite3)\" LIB=\"$(pkg-config --libs sqlite3)\"")))
 
 ;; Feature `forge-core' from package `forge' implements the core
 ;; functionality.
@@ -4806,24 +4805,24 @@ anything significant at package load time) since it breaks CI."
 
   (radian-defadvice radian--forge-get-repository-lazily (&rest _)
     :before-while #'forge-get-repository
-    "Make `forge-get-repository' return nil if the binary isn't built yet.
-This prevents having EmacSQL try to build its binary (which may
-be annoying, inconvenient, or impossible depending on the
-situation) just because you tried to do literally anything with
-Magit."
+    "Make `forge-get-repository' return nil if no SQLite backend is available.
+This prevents EmacSQL from signaling an error just because you
+tried to do literally anything with Magit."
     (and (featurep 'emacsql-sqlite)
-         (file-executable-p emacsql-sqlite-executable)))
+         (condition-case nil
+             (progn
+               (emacsql-sqlite-default-connection)
+               t)
+           (error nil))))
 
-  (radian-defadvice radian--forge-build-binary-lazily (&rest _)
+  (radian-defadvice radian--forge-build-sqlite-backend-lazily (&rest _)
     :before #'forge-dispatch
-    "Make `forge-dispatch' build the binary if necessary.
-Normally, the binary gets built as soon as Forge is loaded, which
-is terrible UX. We disable that above, so we now have to manually
-make sure it does get built when we actually issue a Forge
-command."
+    "Make `forge-dispatch' ensure an EmacSQL SQLite backend is available.
+Current EmacSQL versions use either Emacs' built-in SQLite support
+or the sqlite3 dynamic module; the old custom executable backend
+and `emacsql-sqlite-compile' no longer exist."
     (require 'emacsql-sqlite)
-    (unless (file-executable-p emacsql-sqlite-executable)
-      (emacsql-sqlite-compile 2))))
+    (emacsql-sqlite-default-connection)))
 
 ;; Package `git-gutter' adds a column to the left-hand side of each
 ;; window, showing which lines have been added, removed, or modified

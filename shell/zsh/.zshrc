@@ -36,7 +36,9 @@ if typeset -f znap >/dev/null; then
     znap source zsh-users/zsh-autosuggestions
 
     # Configure tab-completions for many external commands.
-    znap install zsh-users/zsh-completions
+    # `znap install` is obsolete; current Znap uses `clone` plus named dirs.
+    znap clone zsh-users/zsh-completions
+    fpath=( ~[zsh-users/zsh-completions]/src $fpath )
 
     if typeset -f radian_znap_hook > /dev/null; then
         radian_znap_hook
