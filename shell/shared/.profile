@@ -7,9 +7,33 @@ case "$OSTYPE" in
         ;;
 esac
 
+# Debian's /etc/profile resets PATH to a small system default. That is bad
+# when this profile is sourced from an already-prepared container environment
+# (for example pi's helper tools in ~/.pi/agent/bin, Spack-loaded packages,
+# /app/node_modules/.bin, etc.). Source /etc/profile for normal system setup,
+# but merge the incoming PATH back afterwards without duplicating entries.
+_radian_path_before_etc_profile=$PATH
 if [ -f /etc/profile ]; then
     . /etc/profile
 fi
+if [ -n "$_radian_path_before_etc_profile" ]; then
+    _radian_path_after_etc_profile=$PATH
+    PATH=$_radian_path_before_etc_profile
+    _radian_old_ifs=$IFS
+    IFS=:
+    for _radian_path_entry in $_radian_path_after_etc_profile; do
+        if [ -n "$_radian_path_entry" ]; then
+            case ":$PATH:" in
+                *:"$_radian_path_entry":*) ;;
+                *) PATH="$PATH:$_radian_path_entry" ;;
+            esac
+        fi
+    done
+    IFS=$_radian_old_ifs
+    unset _radian_old_ifs _radian_path_entry _radian_path_after_etc_profile
+    export PATH
+fi
+unset _radian_path_before_etc_profile
 
 ## External configuration
 ### ~/.profile.local
@@ -52,7 +76,10 @@ if command -v ssh-agent >/dev/null 2>&1; then
 
     ssh_restart() {
         if [ -n "$HOME" ]; then
-            pkill -U "$USER" ssh-agent
+            # $USER is not guaranteed to be set in container environments. When
+            # it is empty, procps-ng pkill treats `-U` as missing an argument and
+            # prints its help text. Use the numeric current UID instead.
+            pkill -U "$(id -u)" ssh-agent
             mkdir -p "$HOME/.ssh"
             ssh-agent ${SSH_AGENT_ARGS:--t 86400} > "$HOME/.ssh/agent-info"
             ssh_connect
